@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>照片降解析度</title>
+    <style>
+      :root {
+        --bg: #f2f2f7;
+        --card: #ffffff;
+        --label: #000000;
+        --label-2: #3c3c43;
+        --label-3: #8e8e93;
+        --separator: rgba(60, 60, 67, 0.12);
+        --blue: #007aff;
+        --blue-pressed: #0062cc;
+        --green: #34c759;
+        --fill: rgba(120, 120, 128, 0.12);
+        --fill-2: rgba(120, 120, 128, 0.2);
+        --seg-bg: rgba(118, 118, 128, 0.12);
+        --seg-active: #ffffff;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+        --radius: 16px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --card: #1c1c1e;
+          --label: #ffffff;
+          --label-2: #ebebf5;
+          --label-3: #8e8e93;
+          --separator: rgba(84, 84, 88, 0.45);
+          --blue: #0a84ff;
+          --blue-pressed: #409cff;
+          --green: #30d158;
+          --fill: rgba(120, 120, 128, 0.24);
+          --fill-2: rgba(120, 120, 128, 0.32);
+          --seg-bg: rgba(118, 118, 128, 0.24);
+          --seg-active: #636366;
+          --shadow: none;
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--label);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Helvetica Neue", "Microsoft JhengHei", sans-serif;
+        font-size: 17px;
+        line-height: 1.45;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 20px 16px 40px;
+      }
+      header { padding: 8px 4px 18px; }
+      h1 {
+        font-size: 32px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin: 0 0 6px;
+      }
+      header p {
+        margin: 0;
+        font-size: 15px;
+        color: var(--label-3);
+      }
+      .card {
+        background: var(--card);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .card-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--label-3);
+        letter-spacing: 0.02em;
+        margin: 0 4px 10px;
+        text-transform: none;
+      }
+
+      /* 選照片區 */
+      .picker {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 28px 20px;
+        cursor: pointer;
+        border: none;
+        width: 100%;
+        background: var(--card);
+        color: var(--label);
+        font: inherit;
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        margin-bottom: 16px;
+      }
+      .picker:active { background: var(--fill); }
+      .picker .icon {
+        width: 56px; height: 56px;
+        border-radius: 16px;
+        background: var(--fill);
+        display: flex; align-items: center; justify-content: center;
+        margin-bottom: 12px;
+      }
+      .picker .icon svg { width: 30px; height: 30px; fill: var(--blue); }
+      .picker .big { font-size: 19px; font-weight: 600; color: var(--blue); }
+      .picker .small { font-size: 14px; color: var(--label-3); margin-top: 4px; }
+
+      /* 預覽 */
+      .preview {
+        width: 100%;
+        border-radius: 12px;
+        display: block;
+        background: var(--fill);
+        max-height: 320px;
+        object-fit: contain;
+      }
+      .preview.small { max-height: 260px; }
+
+      /* 資訊列 */
+      .rows { margin-top: 6px; }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        padding: 11px 0;
+        border-bottom: 0.5px solid var(--separator);
+      }
+      .row:last-child { border-bottom: none; padding-bottom: 2px; }
+      .row:first-child { padding-top: 4px; }
+      .row .k { color: var(--label-2); font-size: 16px; flex-shrink: 0; }
+      .row .v { font-size: 16px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; word-break: break-all; }
+      .row .v.dim { color: var(--label-3); font-weight: 400; }
+      .save-badge {
+        display: inline-block;
+        background: rgba(52, 199, 89, 0.15);
+        color: #248a3d;
+        font-weight: 600;
+        font-size: 14px;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      @media (prefers-color-scheme: dark) {
+        .save-badge { color: var(--green); }
+      }
+
+      /* 分段選擇 */
+      .segmented {
+        display: flex;
+        background: var(--seg-bg);
+        border-radius: 10px;
+        padding: 2px;
+        gap: 2px;
+      }
+      .segmented button {
+        flex: 1;
+        min-height: 44px;
+        border: none;
+        background: transparent;
+        color: var(--label);
+        font: inherit;
+        font-size: 16px;
+        font-weight: 500;
+        border-radius: 8px;
+        cursor: pointer;
+        padding: 8px 2px;
+      }
+      .segmented button[aria-pressed="true"] {
+        background: var(--seg-active);
+        font-weight: 600;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+      }
+      .custom-row {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .custom-row.show { display: flex; }
+      .custom-row input {
+        flex: 1;
+        min-width: 0;
+        min-height: 48px;
+        font: inherit;
+        font-size: 17px;
+        padding: 10px 14px;
+        border: none;
+        border-radius: 10px;
+        background: var(--fill);
+        color: var(--label);
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      .custom-row input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
+      .custom-row .unit { color: var(--label-3); font-size: 15px; white-space: nowrap; }
+      .hint { font-size: 14px; color: var(--label-3); margin: 12px 4px 0; }
+      .hint.warn { color: #ff9500; }
+
+      /* 主按鈕 */
+      .btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 52px;
+        border: none;
+        border-radius: 14px;
+        font: inherit;
+        font-size: 17px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        padding: 12px 16px;
+      }
+      .btn-blue { background: var(--blue); color: #fff; }
+      .btn-blue:active { background: var(--blue-pressed); }
+      .btn-blue:disabled { opacity: 0.45; cursor: default; }
+      .btn-green { background: var(--green); color: #fff; }
+      .btn-green:active { filter: brightness(0.92); }
+      .btn-quiet {
+        background: transparent;
+        color: var(--blue);
+        font-weight: 500;
+        min-height: 48px;
+      }
+      .btn-quiet:active { opacity: 0.5; }
+      .btn svg { width: 20px; height: 20px; fill: currentColor; flex-shrink: 0; }
+
+      .error {
+        display: none;
+        background: rgba(255, 59, 48, 0.1);
+        color: #d70015;
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 15px;
+        margin-bottom: 16px;
+      }
+      @media (prefers-color-scheme: dark) { .error { color: #ff6961; } }
+      .error.show { display: block; }
+
+      .hidden { display: none !important; }
+      footer {
+        text-align: center;
+        color: var(--label-3);
+        font-size: 13px;
+        padding: 4px 24px 8px;
+        line-height: 1.6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>照片降解析度</h1>
+        <p>把照片縮小，檔案變小，畫面一樣清楚。</p>
+      </header>
+
+      <div class="error" id="errorBox" role="alert"></div>
+
+      <!-- 步驟一：選照片 -->
+      <button class="picker" id="pickerBtn" type="button">
+        <span class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5zM8 10a1.75 1.75 0 1 1 0-3.5A1.75 1.75 0 0 1 8 10z"/></svg>
+        </span>
+        <span class="big" id="pickerTitle">選擇照片</span>
+        <span class="small">點一下，從相簿選一張照片</span>
+      </button>
+      <input type="file" id="fileInput" accept="image/*" class="hidden" />
+
+      <!-- 原圖資訊 -->
+      <section class="card hidden" id="origCard" aria-label="原圖資訊">
+        <img class="preview" id="origPreview" alt="原圖預覽" />
+        <div class="rows">
+          <div class="row"><span class="k">原圖尺寸</span><span class="v" id="origSize">—</span></div>
+          <div class="row"><span class="k">原圖大小</span><span class="v" id="origBytes">—</span></div>
+          <div class="row"><span class="k">檔名</span><span class="v dim" id="origName">—</span></div>
+        </div>
+      </section>
+
+      <!-- 步驟二：選寬度 -->
+      <section class="hidden" id="sizeSection">
+        <p class="card-title">縮小後的寬度</p>
+        <div class="card" style="padding-top:14px;">
+          <div class="segmented" role="group" aria-label="選擇寬度">
+            <button type="button" data-width="800" aria-pressed="true">800</button>
+            <button type="button" data-width="600" aria-pressed="false">600</button>
+            <button type="button" data-width="400" aria-pressed="false">400</button>
+            <button type="button" data-width="custom" aria-pressed="false">自訂</button>
+          </div>
+          <div class="custom-row" id="customRow">
+            <input type="number" id="customWidth" inputmode="numeric" min="50" max="10000" step="1" placeholder="輸入寬度，例如 500" aria-label="自訂寬度" />
+            <span class="unit">像素</span>
+          </div>
+          <p class="hint" id="sizeHint">高度會照原圖比例自動算好，照片不會變形。</p>
+        </div>
+        <button class="btn btn-blue" id="resizeBtn" type="button">縮小照片</button>
+        <div style="height:16px"></div>
+      </section>
+
+      <!-- 結果 -->
+      <section class="card hidden" id="resultCard" aria-label="縮小結果">
+        <img class="preview small" id="resultPreview" alt="縮小後的照片預覽" />
+        <div class="rows">
+          <div class="row"><span class="k">新尺寸</span><span class="v" id="newSize">—</span></div>
+          <div class="row"><span class="k">新大小</span><span class="v" id="newBytes">—</span></div>
+          <div class="row"><span class="k">省下</span><span class="v"><span class="save-badge" id="saveBadge">—</span></span></div>
+        </div>
+        <div style="height:12px"></div>
+        <a class="btn btn-green" id="downloadBtn" href="#" download="photo.jpg">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V3zM5 19h14v2H5v-2z"/></svg>
+          下載 JPG
+        </a>
+        <button class="btn btn-quiet" id="againBtn" type="button">換一張照片</button>
+      </section>
+
+      <footer>照片只在你的手機裡處理，不會上傳到任何地方。<br />不用登入，不用花錢。</footer>
+    </div>
+
+    <script>
+      (function () {
+        var fileInput = document.getElementById('fileInput');
+        var pickerBtn = document.getElementById('pickerBtn');
+        var pickerTitle = document.getElementById('pickerTitle');
+        var errorBox = document.getElementById('errorBox');
+        var origCard = document.getElementById('origCard');
+        var origPreview = document.getElementById('origPreview');
+        var origSizeEl = document.getElementById('origSize');
+        var origBytesEl = document.getElementById('origBytes');
+        var origNameEl = document.getElementById('origName');
+        var sizeSection = document.getElementById('sizeSection');
+        var customRow = document.getElementById('customRow');
+        var customWidth = document.getElementById('customWidth');
+        var sizeHint = document.getElementById('sizeHint');
+        var resizeBtn = document.getElementById('resizeBtn');
+        var resultCard = document.getElementById('resultCard');
+        var resultPreview = document.getElementById('resultPreview');
+        var newSizeEl = document.getElementById('newSize');
+        var newBytesEl = document.getElementById('newBytes');
+        var saveBadge = document.getElementById('saveBadge');
+        var downloadBtn = document.getElementById('downloadBtn');
+        var againBtn = document.getElementById('againBtn');
+        var segBtns = Array.prototype.slice.call(document.querySelectorAll('.segmented button'));
+
+        var state = {
+          file: null,
+          img: null,        // HTMLImageElement (decoded, orientation applied by browser)
+          origW: 0,
+          origH: 0,
+          origBytes: 0,
+          origURL: null,
+          resultURL: null,
+          selected: '800'
+        };
+
+        function fmtBytes(bytes) {
+          if (bytes < 1024) return bytes + ' B';
+          if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1).replace(/\.0$/, '') + ' KB';
+          return (bytes / (1024 * 1024)).toFixed(2).replace(/0$/, '') + ' MB';
+        }
+
+        function showError(msg) {
+          errorBox.textContent = msg;
+          errorBox.classList.add('show');
+        }
+        function hideError() {
+          errorBox.textContent = '';
+          errorBox.classList.remove('show');
+        }
+
+        function targetWidth() {
+          if (state.selected === 'custom') {
+            var v = parseInt(customWidth.value, 10);
+            return isNaN(v) ? 0 : v;
+          }
+          return parseInt(state.selected, 10);
+        }
+
+        function refreshHint() {
+          var tw = targetWidth();
+          sizeHint.classList.remove('warn');
+          if (state.selected === 'custom' && (!tw || tw < 50)) {
+            sizeHint.textContent = '請輸入寬度（最少 50 像素）。';
+            return;
+          }
+          if (state.origW && tw >= state.origW) {
+            sizeHint.textContent = '原圖寬度只有 ' + state.origW + '，比選的還小，會保持原圖尺寸輸出，不會放大。';
+            sizeHint.classList.add('warn');
+            return;
+          }
+          if (state.origW && tw) {
+            var th = Math.round(state.origH * tw / state.origW);
+            sizeHint.textContent = '縮小後會是 ' + tw + ' × ' + th + '，高度照比例自動算好，照片不會變形。';
+            return;
+          }
+          sizeHint.textContent = '高度會照原圖比例自動算好，照片不會變形。';
+        }
+
+        pickerBtn.addEventListener('click', function () { fileInput.click(); });
+
+        fileInput.addEventListener('change', function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          loadFile(file);
+        });
+
+        function loadFile(file) {
+          hideError();
+          if (state.origURL) URL.revokeObjectURL(state.origURL);
+          if (state.resultURL) URL.revokeObjectURL(state.resultURL);
+          state.resultURL = null;
+          resultCard.classList.add('hidden');
+
+          state.file = file;
+          state.origBytes = file.size;
+          state.origURL = URL.createObjectURL(file);
+
+          var img = new Image();
+          img.onload = function () {
+            state.img = img;
+            state.origW = img.naturalWidth;
+            state.origH = img.naturalHeight;
+            origPreview.src = state.origURL;
+            origSizeEl.textContent = state.origW + ' × ' + state.origH;
+            origBytesEl.textContent = fmtBytes(state.origBytes);
+            origNameEl.textContent = file.name || '照片';
+            origCard.classList.remove('hidden');
+            sizeSection.classList.remove('hidden');
+            pickerTitle.textContent = '換一張照片';
+            refreshHint();
+            origCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          };
+          img.onerror = function () {
+            showError('這張照片讀不到。可能它是用 iPhone 的 HEIC 格式存的，請到「設定 → 相機 → 格式」改成「最相容」，或先在相簿裡把照片轉成 JPG 再試一次。');
+          };
+          img.src = state.origURL;
+        }
+
+        segBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            segBtns.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+            btn.setAttribute('aria-pressed', 'true');
+            state.selected = btn.getAttribute('data-width');
+            if (state.selected === 'custom') {
+              customRow.classList.add('show');
+              customWidth.focus();
+            } else {
+              customRow.classList.remove('show');
+            }
+            refreshHint();
+          });
+        });
+        customWidth.addEventListener('input', refreshHint);
+
+        // 逐步減半繪製，大幅縮小時畫面更平滑清楚
+        function drawScaled(source, sw, sh, tw, th) {
+          var canvas = document.createElement('canvas');
+          canvas.width = sw;
+          canvas.height = sh;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(source, 0, 0);
+          var curW = sw, curH = sh;
+          while (curW / 2 >= tw) {
+            var step = document.createElement('canvas');
+            step.width = Math.max(tw, Math.floor(curW / 2));
+            step.height = Math.max(th, Math.floor(curH / 2));
+            var sctx = step.getContext('2d');
+            sctx.imageSmoothingEnabled = true;
+            sctx.imageSmoothingQuality = 'high';
+            sctx.drawImage(canvas, 0, 0, step.width, step.height);
+            canvas = step;
+            curW = step.width;
+            curH = step.height;
+            if (curW === tw) break;
+          }
+          if (curW !== tw || curH !== th) {
+            var finalC = document.createElement('canvas');
+            finalC.width = tw;
+            finalC.height = th;
+            var fctx = finalC.getContext('2d');
+            fctx.imageSmoothingEnabled = true;
+            fctx.imageSmoothingQuality = 'high';
+            fctx.drawImage(canvas, 0, 0, tw, th);
+            canvas = finalC;
+          }
+          return canvas;
+        }
+
+        resizeBtn.addEventListener('click', function () {
+          if (!state.img) return;
+          hideError();
+          var tw = targetWidth();
+          if (!tw || tw < 50) {
+            showError('請先輸入自訂寬度（最少 50 像素）。');
+            customWidth.focus();
+            return;
+          }
+          if (tw > 10000) {
+            showError('寬度最大 10000 像素。');
+            return;
+          }
+          var outW = Math.min(tw, state.origW);
+          var outH = Math.round(state.origH * outW / state.origW);
+
+          resizeBtn.disabled = true;
+          resizeBtn.textContent = '處理中…';
+
+          // 讓 UI 先更新再做運算
+          setTimeout(function () {
+            try {
+              var canvas = drawScaled(state.img, state.origW, state.origH, outW, outH);
+              canvas.toBlob(function (blob) {
+                resizeBtn.disabled = false;
+                resizeBtn.textContent = '縮小照片';
+                if (!blob) {
+                  showError('縮小失敗，請再試一次。');
+                  return;
+                }
+                if (state.resultURL) URL.revokeObjectURL(state.resultURL);
+                state.resultURL = URL.createObjectURL(blob);
+                resultPreview.src = state.resultURL;
+                newSizeEl.textContent = outW + ' × ' + outH;
+                newBytesEl.textContent = fmtBytes(blob.size);
+                var saved = Math.max(0, Math.round((1 - blob.size / state.origBytes) * 100));
+                saveBadge.textContent = saved > 0 ? ('小了 ' + saved + '%') : '差不多大';
+                var base = (state.file.name || 'photo').replace(/\.[^.]+$/, '');
+                downloadBtn.href = state.resultURL;
+                downloadBtn.setAttribute('download', base + '-' + outW + 'px.jpg');
+                resultCard.classList.remove('hidden');
+                resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }, 'image/jpeg', 0.92);
+            } catch (e) {
+              resizeBtn.disabled = false;
+              resizeBtn.textContent = '縮小照片';
+              showError('縮小失敗，請再試一次。');
+            }
+          }, 30);
+        });
+
+        againBtn.addEventListener('click', function () {
+          fileInput.value = '';
+          fileInput.click();
+        });
+      })();
+    </script>
+  </body>
+</html>
